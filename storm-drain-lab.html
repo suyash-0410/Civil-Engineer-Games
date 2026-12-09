@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storm Drain Lab</title>
+<style>
+:root{--bg:#0b1d1c;--panel:#12302e;--line:#1f4a47;--ink:#e9f5f2;--dim:#8fb5ae;--water:#38bdf8;--ok:#6ee7a8;--warn:#fcd34d;--bad:#ff6b6b;--earth:#5b4636;--accent:#38bdf8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;display:flex;justify-content:center;padding:24px 16px}
+.app{width:100%;max-width:980px;display:grid;gap:14px}
+header{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:12px}
+h1{margin:0;font-size:26px;font-weight:700}
+h1 span{color:var(--accent)}
+.lead{margin:4px 0 0;color:var(--dim);font-size:14px}
+.levels{display:flex;gap:8px;flex-wrap:wrap}
+.lvl{background:none;border:1px solid var(--line);color:var(--dim);padding:8px 14px;border-radius:10px;cursor:pointer;font:inherit;font-size:14px;text-align:left}
+.lvl:hover{color:var(--ink)}
+.lvl.on{background:var(--panel);color:var(--ink);border-color:var(--accent)}
+.lvl small{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.brief{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+.brief h2{margin:0 0 4px;font-size:18px}
+.brief p{margin:0;color:var(--dim);font-size:14px;line-height:1.5;max-width:560px}
+.rain{font-size:13px;color:var(--dim);background:#0b1d1c;border:1px solid var(--line);border-radius:10px;padding:10px 12px;line-height:1.6;min-width:220px}
+.rain b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+canvas{width:100%;height:320px;display:block;border-radius:12px;background:linear-gradient(#10302d,#0b1d1c);cursor:pointer}
+.pick{margin-top:12px;min-height:120px;background:#0b1d1c;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.pick .title{font-size:15px;font-weight:600;margin-bottom:8px}
+.pick .hint{color:var(--dim);font-size:14px;line-height:1.5}
+.sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.sz{background:#12302e;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:9px 10px;cursor:pointer;text-align:left;font:inherit;font-size:13px;transition:.15s}
+.sz:hover{border-color:var(--dim)}
+.sz.on{box-shadow:inset 0 0 0 2px var(--accent);border-color:var(--accent)}
+.sz b{display:block;font-size:14px;font-weight:700}
+.sz em{display:block;font-style:normal;color:var(--dim);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
+.sz.ok em{color:var(--ok)}
+.sz.bad em{color:var(--bad)}
+.bottom{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px}
+.budget{flex:1;min-width:240px}
+.budget .top{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-bottom:6px;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:#0b1d1c;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s,background .3s}
+.acts{display:flex;gap:8px}
+.btn{background:#0b1d1c;border:1px solid var(--line);color:var(--ink);padding:10px 16px;border-radius:10px;cursor:pointer;font:inherit;font-size:14px;font-weight:700}
+.btn:hover{border-color:var(--dim)}
+.btn.go{background:var(--accent);border-color:var(--accent);color:#04202b}
+.btn:disabled{opacity:.45;cursor:default}
+#msg{min-height:44px;margin-top:12px;font-size:14px;line-height:1.5;color:var(--dim)}
+#msg.ok{color:var(--ok)}
+#msg.no{color:var(--bad)}
+.formula{margin-top:12px;font-size:12px;color:var(--dim);line-height:1.6}
+@media (max-width:720px){canvas{height:260px}h1{font-size:22px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>Storm <span>Drain</span> Lab</h1>
+      <p class="lead">Size each pipe so the storm runoff flows through without flooding the street.</p>
+    </div>
+    <div class="levels" id="levels"></div>
+  </header>
+
+  <section class="panel">
+    <div class="brief">
+      <div>
+        <h2 id="lname"></h2>
+        <p id="site"></p>
+      </div>
+      <div class="rain" id="rain"></div>
+    </div>
+
+    <canvas id="cv"></canvas>
+
+    <div class="pick">
+      <div class="title" id="ptitle">Click a pipe to inspect it</div>
+      <div class="hint" id="phint"></div>
+      <div class="sizes" id="sizes"></div>
+    </div>
+
+    <div class="bottom">
+      <div class="budget">
+        <div class="top"><span id="spent"></span><span id="status"></span></div>
+        <div class="bar"><i id="barfill"></i></div>
+      </div>
+      <div class="acts">
+        <button class="btn" id="reset">Reset pipes</button>
+        <button class="btn go" id="run">Run storm</button>
+      </div>
+    </div>
+
+    <div id="msg"></div>
+    <div class="formula">Runoff: Q = C × i × A ÷ 360 (m³/s, with i in mm/h and A in ha). Pipe capacity: Manning, full flow, n = 0.013, Q = (1/n) × A × R^(2/3) × √S.</div>
+  </section>
+</div>
+
+<script>
+/* Each pipe must carry the runoff from every inlet upstream of it. The
+   pipe capacity comes from Manning's equation for a circular pipe flowing full. */
+const LV=[
+ {name:"Quiet street", site:"A residential street with five inlets. Runoff from houses is light, and the ground falls steadily toward the outlet.", n:5, spacing:40, S:0.01, C:0.8, I:60, A:0.5, budget:800000},
+ {name:"Market road", site:"Seven inlets on a paved road. Runoff is heavier and the gradient is gentler, so the pipes must work harder.", n:7, spacing:35, S:0.006, C:0.85, I:80, A:0.6, budget:1520000},
+ {name:"Flood-prone junction", site:"Eight inlets feed a flat junction during an intense storm. Water has nowhere to go but through the pipes.", n:8, spacing:30, S:0.004, C:0.9, I:100, A:0.7, budget:2200000}
+];
+const PRICE={300:2200,375:2800,450:3500,600:5200,750:7000,900:9500,1050:11500};
+const SIZES=Object.keys(PRICE).map(Number);
+const STORM_MS=5000;
+
+let lv=0, sz=[], sel=-1, stars=[0,0,0], storm=null, drops=[], phase=[], geo=[], lastT=0;
+const $=id=>document.getElementById(id);
+const cv=$("cv"), ctx=cv.getContext("2d"), dpr=window.devicePixelRatio||1;
+
+const L=()=>LV[lv];
+const runoff=()=>{const v=L();return v.C*v.I*v.A/360;};
+function capOf(D,S){const d=D/1000,A=Math.PI*d*d/4,R=d/4;return A*Math.pow(R,2/3)*Math.sqrt(S)/0.013;}
+function segs(){
+  const v=L(), Q=runoff();
+  return Array.from({length:v.n},(_,k)=>({k,D:sz[k],flow:(k+1)*Q,cap:capOf(sz[k],v.S),len:v.spacing}));
+}
+const cost=()=>segs().reduce((s,g)=>s+g.len*PRICE[g.D],0);
+const ground=x=>12-L().S*x;
+const inr=n=>"₹"+Math.round(n).toLocaleString("en-IN");
+
+function msg(t,k=""){const m=$("msg");m.textContent=t;m.className=k;}
+
+function setLevel(i){
+  lv=i; sz=Array(L().n).fill(300); sel=-1; storm=null; drops=[];
+  phase=Array(L().n).fill(0); msg(""); renderAll();
+}
+
+function renderAll(){
+  const v=L(), Q=runoff();
+  $("levels").innerHTML=LV.map((x,i)=>`<button class="lvl ${i===lv?"on":""}" data-i="${i}">${i+1}. ${x.name}<small>${stars[i]?"★".repeat(stars[i])+"☆".repeat(3-stars[i]):"Not cleared"}</small></button>`).join("");
+  document.querySelectorAll(".lvl").forEach(b=>b.onclick=()=>setLevel(+b.dataset.i));
+  $("lname").textContent=v.name;
+  $("site").textContent=v.site;
+  $("rain").innerHTML=`Rain intensity <b>${v.I} mm/h</b><br>Runoff per inlet <b>${(Q).toFixed(3)} m³/s</b><br>Ground slope <b>${(v.S*100).toFixed(1)}%</b>`;
+  const c=cost(), b=v.budget, fr=Math.min(100,c/b*100);
+  $("spent").textContent=`Spent ${inr(c)}`;
+  const sg=segs(), under=sg.filter(g=>g.flow>g.cap).length;
+  $("status").textContent= under ? `${under} pipe${under>1?"s":""} under capacity` : "All pipes sized";
+  $("status").style.color= under ? "var(--bad)" : "var(--ok)";
+  $("barfill").style.width=fr+"%";
+  $("barfill").style.background= c>b ? "var(--bad)" : fr>85 ? "var(--warn)" : "var(--ok)";
+  $("reset").disabled=!!storm;
+  $("run").disabled=!!storm;
+  $("run").textContent=storm?"Storm in progress…":"Run storm";
+  renderPanel();
+}
+
+function renderPanel(){
+  if(sel<0){
+    $("ptitle").textContent="Click a pipe to inspect it";
+    $("phint").textContent="Each pipe needs a capacity greater than the flow it carries. Pipes further downstream carry more water.";
+    $("sizes").innerHTML="";
+    return;
+  }
+  const g=segs()[sel];
+  $("ptitle").textContent=`Pipe ${sel+1}: ${g.len} m, carries ${g.flow.toFixed(3)} m³/s`;
+  $("phint").textContent= g.flow>g.cap
+    ? `Current size ${g.D} mm has capacity ${g.cap.toFixed(3)} m³/s, which is too small.`
+    : `Current size ${g.D} mm has capacity ${g.cap.toFixed(3)} m³/s. Smaller sizes are cheaper if they still pass.`;
+  $("sizes").innerHTML=SIZES.map(D=>{
+    const cp=capOf(D,L().S), ok=cp>=g.flow;
+    return `<button class="sz ${D===g.D?"on":""} ${ok?"ok":"bad"}" data-d="${D}"><b>${D} mm</b><em>${cp.toFixed(3)} m³/s · ${inr(PRICE[D])}/m</em></button>`;
+  }).join("");
+  document.querySelectorAll(".sz").forEach(b=>b.onclick=()=>{ sz[sel]=+b.dataset.d; msg(""); renderAll(); });
+}
+
+function runStorm(){
+  storm={t0:performance.now()}; drops=[];
+  msg("Storm in progress. Watch for overflows at the inlets.");
+  renderAll();
+}
+function endStorm(){
+  storm=null;
+  const v=L(), sg=segs(), fl=sg.filter(g=>g.flow>g.cap), c=cost();
+  if(fl.length){
+    msg(`Overflow in pipe${fl.length>1?"s":""} ${fl.map(g=>g.k+1).join(", ")}. Enlarge those pipes. Each downstream pipe carries more water than the one before it.`,"no");
+  } else if(c>v.budget){
+    msg(`No flooding, but the cost of ${inr(c)} exceeds the budget of ${inr(v.budget)}. Use smaller pipes where the flow allows.`,"no");
+  } else {
+    const st = c<=0.92*v.budget ? 3 : 2;
+    stars[lv]=Math.max(stars[lv],st);
+    msg(st===3
+      ? `Storm passed with no flooding and ${inr(c)} spent. Three stars for an efficient design.`
+      : `Storm passed with no flooding. Trim the cost below ${inr(0.92*v.budget)} for three stars.`,"ok");
+  }
+  renderAll();
+}
+
+/* ---------- Drawing the profile ---------- */
+function draw(W,H,sg){
+  ctx.clearRect(0,0,W,H);
+  const v=L(), xmax=v.n*v.spacing;
+  const zTop=12.6, zBot=ground(xmax)-1.5-1.2-0.6;
+  const vs=(H-60)/(zTop-zBot);
+  const px=x=>40+x/xmax*(W-80), py=z=>H-30-(z-zBot)*vs;
+
+  // ground
+  ctx.beginPath(); ctx.moveTo(px(0),py(ground(0)));
+  for(let k=0;k<=v.n;k++){const x=k*v.spacing; ctx.lineTo(px(x),py(ground(x)));}
+  ctx.lineTo(px(xmax),H); ctx.lineTo(px(0),H); ctx.closePath();
+  ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--earth")||"#5b4636"; ctx.globalAlpha=.85; ctx.fill(); ctx.globalAlpha=1;
+  ctx.beginPath(); ctx.moveTo(px(0),py(ground(0)));
+  for(let k=0;k<=v.n;k++){const x=k*v.spacing; ctx.lineTo(px(x),py(ground(x)));}
+  ctx.strokeStyle="#8c7158"; ctx.lineWidth=2; ctx.stroke();
+
+  // pipes
+  geo=[];
+  sg.forEach(g=>{
+    const x1=g.k*v.spacing, x2=(g.k+1)*v.spacing;
+    const a=[px(x1),py(ground(x1)-1.5)], b=[px(x2),py(ground(x2)-1.5)];
+    const th=Math.max(4,g.D/1000*vs), u=g.flow/g.cap;
+    const col= u<0.8 ? "#6ee7a8" : u<=1 ? "#fcd34d" : "#ff6b6b";
+    ctx.lineCap="butt";
+    ctx.strokeStyle="rgba(0,0,0,.45)"; ctx.lineWidth=th+4;
+    ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
+    ctx.strokeStyle=col; ctx.lineWidth=th;
+    ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
+    if(sel===g.k){ctx.strokeStyle="#ffffff"; ctx.setLineDash([5,4]); ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(a[0],a[1]-th/2-5); ctx.lineTo(b[0],b[1]-th/2-5); ctx.stroke(); ctx.setLineDash([]);}
+    geo.push({k:g.k,x1:a[0],y1:a[1],x2:b[0],y2:b[1],th});
+
+    // moving water
+    if(storm){
+      const cnt=Math.min(10,Math.max(1,Math.round(g.flow/0.03)));
+      for(let i=0;i<cnt;i++){
+        const t=(phase[g.k]+i/cnt)%1;
+        ctx.fillStyle="rgba(56,189,248,.9)";
+        ctx.beginPath(); ctx.arc(a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, Math.max(1.6,th*.18), 0, 7); ctx.fill();
+      }
+      if(u>1){
+        const pulse=.7+.3*Math.sin(performance.now()/120);
+        const r=(8+Math.min(30,(u-1)*60))*pulse;
+        ctx.fillStyle="rgba(56,189,248,.35)";
+        ctx.beginPath(); ctx.ellipse(a[0], py(ground(x1))-r*.45, r, r*.5, 0, 0, 7); ctx.fill();
+      }
+    }
+  });
+
+  // manholes and outlet
+  for(let k=0;k<=v.n;k++){
+    const x=k*v.spacing, mx=px(x), my=py(ground(x));
+    ctx.beginPath(); ctx.arc(mx,my,5,0,7); ctx.fillStyle="#e9f5f2"; ctx.fill();
+    ctx.fillStyle="#e9f5f2"; ctx.font="600 12px Trebuchet MS, Arial"; ctx.textAlign="center"; ctx.textBaseline="bottom";
+    ctx.fillText(k<v.n?`Inlet ${k+1}`:"Outlet", mx, my-10);
+  }
+
+  // rain
+  if(storm){
+    ctx.strokeStyle="rgba(147,197,253,.5)"; ctx.lineWidth=1.2;
+    drops.forEach(d=>{ctx.beginPath(); ctx.moveTo(d.x,d.y); ctx.lineTo(d.x-3,d.y-10); ctx.stroke();});
+  }
+}
+
+/* ---------- Loop ---------- */
+function frame(t){
+  const dt=Math.min(.05,(t-lastT)/1000); lastT=t;
+  const W=cv.clientWidth, H=cv.clientHeight;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const sg=segs();
+  if(storm){
+    if(t-storm.t0>STORM_MS) endStorm();
+    else for(let i=0;i<5;i++) drops.push({x:Math.random()*W,y:-5,v:260+Math.random()*160});
+    sg.forEach(g=>{ phase[g.k]=(phase[g.k]+dt*(0.25+0.6*Math.min(1.6,g.flow/g.cap)))%1; });
+  }
+  drops.forEach(d=>d.y+=d.v*dt);
+  drops=drops.filter(d=>d.y<H);
+  draw(W,H,sg);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Input ---------- */
+cv.addEventListener("click",e=>{
+  const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+  let best=-1, bd=1e9;
+  geo.forEach(s=>{
+    const dx=s.x2-s.x1, dy=s.y2-s.y1, t=Math.max(0,Math.min(1,((x-s.x1)*dx+(y-s.y1)*dy)/(dx*dx+dy*dy)));
+    const d=Math.hypot(x-(s.x1+t*dx), y-(s.y1+t*dy));
+    if(d<Math.max(8,s.th/2+5)&&d<bd){bd=d;best=s.k;}
+  });
+  sel=best; renderPanel();
+});
+$("reset").onclick=()=>{ sz=Array(L().n).fill(300); msg(""); renderAll(); };
+$("run").onclick=runStorm;
+
+setLevel(0);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

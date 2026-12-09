@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concrete Mix Lab</title>
+<style>
+:root{--bg:#1c2226;--panel:#252d33;--line:#33404a;--ink:#eef2f4;--dim:#93a1ab;--safe:#ff7a1a;--ok:#8fd694;--bad:#ff6f6f;--sand:#d8c59a;--water:#5fb8e8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;display:flex;justify-content:center;padding:24px 16px}
+.app{width:100%;max-width:960px;display:grid;gap:14px}
+header{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:12px}
+h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.3px}
+h1 i{font-style:normal;color:var(--safe)}
+.lead{margin:4px 0 0;color:var(--dim);font-size:14px}
+.levels{display:flex;gap:8px;flex-wrap:wrap}
+.lvl{background:none;border:1px solid var(--line);color:var(--dim);padding:8px 14px;border-radius:10px;cursor:pointer;font-size:14px;text-align:left}
+.lvl:hover{color:var(--ink);border-color:#4d5e6b}
+.lvl.on{background:var(--panel);color:var(--ink);border-color:var(--safe)}
+.lvl small{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.two{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+h2{margin:0 0 6px;font-size:18px}
+.site{margin:0 0 12px;color:var(--dim);font-size:14px;line-height:1.5}
+.reqs{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.reqs li{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:10px;background:#1f272c;font-size:14px;border:1px solid transparent;transition:.25s}
+.reqs li.ok{border-color:#2f5a38}
+.reqs li.no{border-color:#5a2f2f}
+.reqs b{font-weight:600;font-variant-numeric:tabular-nums}
+.reqs .ok b{color:var(--ok)}
+.reqs .no b{color:var(--bad)}
+.slider{margin-bottom:14px}
+.slider label{display:flex;justify-content:space-between;font-size:14px;color:var(--dim);margin-bottom:6px}
+.slider label span{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--safe)}
+.meters{display:grid;gap:12px;margin:14px 0}
+.m .top{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-bottom:5px}
+.m .top span:last-child{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+.track{position:relative;height:10px;background:#141a1e;border-radius:99px;overflow:hidden}
+.band{position:absolute;top:0;bottom:0;background:rgba(143,214,148,.22);border-left:1px solid rgba(143,214,148,.6);border-right:1px solid rgba(143,214,148,.6)}
+.fill{position:absolute;left:0;top:0;bottom:0;background:var(--dim);border-radius:99px;transition:width .25s,background .25s}
+.fill.ok{background:var(--ok)}
+.fill.no{background:var(--bad)}
+.mixbar{display:flex;height:22px;border-radius:8px;overflow:hidden;margin-top:6px}
+.mixbar div{transition:width .25s}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.btn{background:#1f272c;border:1px solid var(--line);color:var(--ink);padding:10px 16px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600}
+.btn:hover{border-color:#4d5e6b}
+.btn.go{background:var(--safe);border-color:var(--safe);color:#1d0f00}
+canvas{width:100%;max-width:260px;display:block;margin:0 auto}
+.crackmsg{text-align:center;font-size:14px;color:var(--dim);min-height:22px;margin:8px 0 0}
+#msg{min-height:44px;margin-top:12px;font-size:14px;line-height:1.5;color:var(--dim)}
+#msg.ok{color:var(--ok)}
+#msg.no{color:var(--bad)}
+@media (max-width:720px){.two{grid-template-columns:1fr}h1{font-size:22px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>Concrete <i>Mix</i> Lab</h1>
+      <p class="lead">Balance water, cement, and aggregate to meet strength, workability, and cost for each site.</p>
+    </div>
+    <div class="levels" id="levels"></div>
+  </header>
+
+  <section class="panel two">
+    <div>
+      <h2 id="lname"></h2>
+      <p class="site" id="site"></p>
+      <ul class="reqs" id="reqs"></ul>
+    </div>
+    <div>
+      <canvas id="cube" width="260" height="260"></canvas>
+      <div class="acts" style="justify-content:center">
+        <button class="btn" id="crack">Break test cube</button>
+      </div>
+      <p class="crackmsg" id="crackmsg"></p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="slider">
+      <label>Water content <span id="wv"></span></label>
+      <input type="range" id="w" min="140" max="220" step="1">
+    </div>
+    <div class="slider">
+      <label>Water–cement ratio <span id="cv"></span></label>
+      <input type="range" id="wc" min="0.35" max="0.65" step="0.01">
+    </div>
+
+    <div class="meters" id="meters"></div>
+
+    <div class="mixbar" id="mixbar"></div>
+    <div class="legend">
+      <span><i style="background:var(--water)"></i>Water</span>
+      <span><i style="background:#9aa5ad"></i>Cement</span>
+      <span><i style="background:var(--sand)"></i>Aggregate and sand</span>
+      <span><i style="background:#3a464f"></i>Air</span>
+    </div>
+
+    <div class="acts">
+      <button class="btn go" id="submit">Submit mix</button>
+    </div>
+    <div id="msg"></div>
+  </section>
+</div>
+
+<script>
+/* Simplified teaching model:
+   strength (MPa) from Abrams' law, f = 96.5 / 7^(w/c)
+   slump (mm) rises with water content
+   cement = water / (w/c), aggregate = 2400 - water - cement - 20 air (kg/m3) */
+const LV=[
+ {name:"Strip footing", site:"Foundation for a two-storey house. The ground is firm, but the footing must carry the walls above.", budget:3200, fck:25, wcMax:0.60, slump:[60,100]},
+ {name:"Marine pier", site:"A jetty in salt water. Sea salts attack weak concrete, so the mix must be dense and low in water.", budget:3800, fck:35, wcMax:0.45, slump:[50,90]},
+ {name:"Bridge deck", site:"A deck slab that must flow into tight formwork quickly. It needs high strength and good workability.", budget:4400, fck:40, wcMax:0.42, slump:[90,130]}
+];
+const COST_CEMENT=8, COST_AGG=300;
+let lv=0, W=170, WC=0.55, stars=[0,0,0], crackCount=0, cracks=[], crackT=0, crackAnim=null;
+
+const $=id=>document.getElementById(id);
+const cube=$("cube"), cx=cube.getContext("2d");
+
+function calc(){
+  const C=W/WC, S=96.5/Math.pow(7,WC), slump=10+1.5*(W-130), cost=COST_CEMENT*C+COST_AGG;
+  const agg=2400-W-C-20;
+  return {C,S,slump,cost,agg};
+}
+function checks(v){
+  const L=LV[lv];
+  return [
+    {label:`Strength ≥ ${L.fck} MPa`, val:`${v.S.toFixed(1)} MPa`, ok:v.S>=L.fck},
+    {label:`Water–cement ratio ≤ ${L.wcMax.toFixed(2)}`, val:WC.toFixed(2), ok:WC<=L.wcMax},
+    {label:`Slump ${L.slump[0]}–${L.slump[1]} mm`, val:`${v.slump.toFixed(0)} mm`, ok:v.slump>=L.slump[0]&&v.slump<=L.slump[1]},
+    {label:"Cement 280–480 kg/m³", val:`${v.C.toFixed(0)} kg`, ok:v.C>=280&&v.C<=480},
+    {label:`Cost ≤ ₹${L.budget}/m³`, val:`₹${v.cost.toFixed(0)}`, ok:v.cost<=L.budget}
+  ];
+}
+function meter(id,label,val,unit,min,max,bandLo,bandHi,ok){
+  const pct=v=>Math.max(0,Math.min(100,(v-min)/(max-min)*100));
+  return `<div class="m">
+    <div class="top"><span>${label}</span><span>${val}${unit}</span></div>
+    <div class="track">
+      <div class="band" style="left:${pct(bandLo)}%;width:${pct(bandHi)-pct(bandLo)}%"></div>
+      <div class="fill ${ok?"ok":"no"}" style="width:${pct(+val)}%"></div>
+    </div></div>`;
+}
+
+function render(){
+  const L=LV[lv], v=calc(), ch=checks(v);
+  $("wv").textContent=W+" kg/m³";
+  $("cv").textContent=WC.toFixed(2);
+  $("w").value=W; $("wc").value=WC;
+  $("lname").textContent=L.name;
+  $("site").textContent=L.site;
+  $("levels").innerHTML=LV.map((x,i)=>`<button class="lvl ${i===lv?"on":""}" data-i="${i}">${i+1}. ${x.name}<small>${stars[i]?"★".repeat(stars[i])+"☆".repeat(3-stars[i]):"Not cleared"}</small></button>`).join("");
+  document.querySelectorAll(".lvl").forEach(b=>b.onclick=()=>{lv=+b.dataset.i; msg(""); $("crackmsg").textContent=""; cracks=[]; render();});
+  $("reqs").innerHTML=ch.map(c=>`<li class="${c.ok?"ok":"no"}"><span>${c.label}</span><b>${c.val}</b></li>`).join("");
+  $("meters").innerHTML=
+    meter("f","Predicted strength",v.S.toFixed(1)," MPa",15,60,L.fck,60,v.S>=L.fck)+
+    meter("s","Slump",v.slump.toFixed(0)," mm",0,160,L.slump[0],L.slump[1],v.slump>=L.slump[0]&&v.slump<=L.slump[1])+
+    meter("c","Cement content",v.C.toFixed(0)," kg/m³",200,550,280,480,v.C>=280&&v.C<=480)+
+    meter("p","Cost per m³",v.cost.toFixed(0)," ₹",2000,5000,2000,L.budget,v.cost<=L.budget);
+  const tot=2400;
+  $("mixbar").innerHTML=
+    `<div style="width:${W/tot*100}%;background:var(--water)"></div>`+
+    `<div style="width:${v.C/tot*100}%;background:#9aa5ad"></div>`+
+    `<div style="width:${v.agg/tot*100}%;background:var(--sand)"></div>`+
+    `<div style="width:${20/tot*100}%;background:#3a464f"></div>`;
+  drawCube();
+}
+function msg(t,k=""){ const m=$("msg"); m.textContent=t; m.className=k; }
+
+/* Cube test */
+function makeCracks(n){
+  const out=[];
+  for(let i=0;i<n;i++){
+    let x=60+Math.random()*140, y=Math.random()<.5?60:200, pts=[[x,y]];
+    for(let s=0;s<5;s++){ x+=(Math.random()-.5)*30; y+=(Math.random()-.5)*30; x=Math.max(62,Math.min(198,x)); y=Math.max(62,Math.min(198,y)); pts.push([x,y]); }
+    out.push(pts);
+  }
+  return out;
+}
+function drawCube(progress=1){
+  cx.clearRect(0,0,260,260);
+  // shadow
+  cx.fillStyle="rgba(0,0,0,.25)"; cx.beginPath(); cx.ellipse(130,222,92,12,0,0,7); cx.fill();
+  // top
+  cx.fillStyle="#b9c2c9"; cx.beginPath(); cx.moveTo(60,60); cx.lineTo(100,30); cx.lineTo(200,30); cx.lineTo(160,60); cx.fill();
+  // side
+  cx.fillStyle="#8e989f"; cx.beginPath(); cx.moveTo(160,60); cx.lineTo(200,30); cx.lineTo(200,130); cx.lineTo(160,160); cx.fill();
+  // front
+  const g=cx.createLinearGradient(60,60,160,200); g.addColorStop(0,"#d4dbe0"); g.addColorStop(1,"#a3adb4");
+  cx.fillStyle=g; cx.fillRect(60,60,100,100);
+  cx.strokeStyle="rgba(0,0,0,.25)"; cx.lineWidth=1; cx.strokeRect(60,60,100,100);
+  // cracks
+  cx.strokeStyle="#20282d"; cx.lineWidth=2; cx.lineCap="round";
+  cracks.forEach(pts=>{
+    const n=Math.max(2,Math.floor(pts.length*progress));
+    cx.beginPath(); cx.moveTo(pts[0][0],pts[0][1]);
+    for(let i=1;i<n;i++) cx.lineTo(pts[i][0],pts[i][1]);
+    cx.stroke();
+  });
+}
+function breakCube(){
+  const v=calc(), L=LV[lv], ratio=v.S/L.fck;
+  cracks = ratio>=1 ? [] : makeCracks(Math.min(10, 2+Math.ceil((1-ratio)*18)));
+  crackT=0;
+  cancelAnimationFrame(crackAnim);
+  const step=()=>{ crackT=Math.min(1,crackT+.06); drawCube(crackT); if(crackT<1) crackAnim=requestAnimationFrame(step); };
+  step();
+  $("crackmsg").textContent = ratio>=1
+    ? `Cube held at ${v.S.toFixed(1)} MPa. No cracks.`
+    : `Cube cracked at about ${v.S.toFixed(1)} MPa, below the ${L.fck} MPa target.`;
+}
+
+/* Submit */
+function submit(){
+  const v=calc(), ch=checks(v), fails=ch.filter(c=>!c.ok);
+  if(fails.length){
+    msg("Not yet. Fix: "+fails.map(f=>f.label.toLowerCase()).join("; ")+".","no");
+    return;
+  }
+  const L=LV[lv];
+  const st = (v.cost<=0.9*L.budget && v.S>=1.1*L.fck) ? 3 : 2;
+  stars[lv]=Math.max(stars[lv],st);
+  msg(st===3
+    ? "Approved. The mix is strong, economical, and well margined. Three stars."
+    : "Approved. Meets all specifications. Cut cost or add strength margin for three stars.", "ok");
+  if(lv<LV.length-1) msg($("msg").textContent+" Next site unlocked.","ok");
+  render();
+}
+
+$("w").oninput=e=>{W=+e.target.value; render();};
+$("wc").oninput=e=>{WC=+e.target.value; render();};
+$("crack").onclick=breakCube;
+$("submit").onclick=submit;
+
+// Initial mix close to Level 1 starting point
+render();
+</script>
+</body>
+</html>
